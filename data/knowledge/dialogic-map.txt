@@ -1,6 +1,9 @@
 # DIALOGIC MAP: project knowledge. Generated from data/src (latest conversation ).
 # Do not edit. Claude Code regenerates this file after every merge; replace it in the project each time.
-# Three sections follow, each the exact contents of one source file. Line formats: first comment of each section, and DELTA-FORMAT.md.
+# Three sections follow. Threads and nodes are the exact contents of their source files.
+# Edges are every edge of the source file, in the same order, with the verify notes shortened: "?" in the last field means
+# the link is unverified (the reason is kept in data/src/edges.txt, not here); informational "~" notes are left out.
+# Line formats: first comment of each section, and DELTA-FORMAT.md.
 
 ==== threads.txt ====
 # id | title | summary   (lines starting with # are comments)
@@ -9,4 +12,4 @@
 # id | label | type[:role] | threads | note | verifyNote   (lines starting with # are comments)
 
 ==== edges.txt ====
-# source > target | etype | origin | label | verifyNote   (## header = basis; lines starting with # are comments)
+# source > target | etype | origin | label | ?   (## header = basis; lines starting with # are comments; "?" in the last field = unverified link, see the top of this file)
