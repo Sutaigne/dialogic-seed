@@ -30,13 +30,32 @@ node data/src/generate.mjs      # MUST re-run after fields.txt changes; build.mj
 node data/validate.mjs          # must end "OK: all checks passed."
 node data/test/run.mjs          # all pass on the frozen made-up fixture; real files are never touched
 node build.mjs                  # dist/dialogic-map.html (~2 MB+, fonts + graph bundle inlined)
-# 2. publish dist/dialogic-map.html with the Artifact tool:
-#    ordinary run: update the artifact whose URL is in SETTINGS.md (read it once in the session first if the tool asks;
-#    omit `capabilities` so the stored declaration carries forward).
-#    (first run): SETTINGS.md has no artifact URL yet. Publish a NEW artifact (title "Dialogic", icon "map",
-#    capabilities {sample: {}, mcp: {servers: [{server: "Hugging Face", tools: ["hub_repo_search"]}]}} so the Analyze
-#    sheet runs on the owner's Claude account and can search public projects if they have that connector),
-#    then write its URL into SETTINGS.md. This is the only time a new artifact is ever created.
+# 2. publish the built page. Which publishing tools the session has decides how.
+#    The page's capabilities are {sample: {}, mcp: {servers: [{server: "Hugging Face", tools: ["hub_repo_search"]}]}}:
+#    the Analyze sheet runs on the owner's Claude account and can search public projects if they have that connector.
+#
+#    A. The session has an `Artifact` tool. Publish dist/dialogic-map.html with it; it adds the page shell itself.
+#       ordinary run: update the artifact whose URL is in SETTINGS.md (read it once in the session first if the tool asks;
+#       omit `capabilities` so the stored declaration carries forward).
+#       (first run): SETTINGS.md has no artifact URL yet. Publish a NEW artifact: title "Dialogic", icon "map", and the
+#       capabilities above.
+#
+#    B. The session has only the `claude-artifacts` tools (publish_files, get_artifact, ...). They store the file exactly
+#       as given, and the build has no doctype or body. So wrap it first, and publish the wrapped file:
+node scripts/publish-page.mjs   # only for B:  dist/dialogic-map.html  ->  dist/publish/index.html
+#       ordinary run: get_artifact on the URL in SETTINGS.md gives the slug, the live version and who the page is shared
+#       with. Then publish_files with that slug, base_version = that version, and files
+#       [{as: "index.html", path: "<absolute path>/dist/publish/index.html"}]. If the page is shared, also pass shared_live
+#       (and artifact_title when it is public), as get_artifact says. The stored capabilities carry forward.
+#       (first run): read `guide` with topic "pages" once. Then publish_files with NO slug, title "Dialogic", icon "map" and
+#       the same files entry: the result gives the slug, the version and the URL. Then set the capabilities, in this order
+#       (publish, then declare): read_declaration for the version, then declare_capabilities with the capabilities above.
+#       publish_files will warn that the page uses `sample` without declaring it. That is expected on a first publish:
+#       the owner's own build put it there, and the declare step that follows is what answers the warning.
+#       The server also sets the page's <title> to the title you pass; nothing else in the file changes.
+#
+#    Either way (first run): write the artifact's URL into SETTINGS.md. A new artifact is private to the owner; they share
+#    it themselves from its page on claude.ai. This is the only time a new artifact is ever created.
 node scripts/export.mjs         # out/knowledge/dialogic-map.txt + out/reports/run-summary.md
 ```
 
@@ -108,6 +127,7 @@ Any storage service works if its connector can do four things: create a plain te
 | `data/dialogic.graph.json` | generated graph (committed so the viewer can build without regenerating) |
 | `data/knowledge/dialogic-map.txt` | generator's knowledge output (committed), the chat project's copy of the map: one file, threads and nodes exact, edge verify notes shortened to `?`; `scripts/export.mjs` copies it to `out/knowledge/` |
 | `src/`, `build.mjs`, `vendor/` | viewer source, builder, prebuilt bundle + fonts |
+| `scripts/` | `export.mjs` (hand-off files); `publish-page.mjs` (wraps the built page as a complete document, for sessions that publish with the `claude-artifacts` tools) |
 | `docs/` | `WORKFLOW.md` (order of operations), `DELTA-FORMAT.md` (the contract), `SCHEMA.md`, `REPORTS.md`, `KNOWLEDGE-HANDOFF.md`, `ENVIRONMENT.md` (cloud environment for Claude Code) |
 | `OPEN-THREADS.md` | working tracker: awaiting the owner / in flight / banked |
 | `out/` | export output (git-ignored) |
