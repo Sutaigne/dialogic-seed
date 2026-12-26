@@ -13,7 +13,7 @@ The chat side reads the current map only from the Project's knowledge files. Aft
 | File | When it is there | Replaced |
 |---|---|---|
 | `chat/FIRST-CONVERSATION.md` | only before the first merge; it, plus a missing or blank `dialogic-map.txt`, is how the chat side knows the first conversation is happening | removed after the first merge |
-| `dialogic-map.txt` | three sections, each the exact contents of a source file (`==== threads.txt ====`, `==== nodes.txt ====`, `==== edges.txt ====`). With `upload` it is `out/knowledge/dialogic-map.txt`, there from the first merge on. With `github-sync` it is `data/knowledge/dialogic-map.txt`, there from setup (blank until the first merge) | every run |
+| `dialogic-map.txt` | one file, three sections (`==== threads.txt ====`, `==== nodes.txt ====`, `==== edges.txt ====`). Threads and nodes are the exact contents of their source files. Edges are every edge of `edges.txt` in order, with the verifyNote shortened (`?` = unverified, `~` notes left out; the full notes stay in `data/src/edges.txt`). With `upload` it is `out/knowledge/dialogic-map.txt`, there from the first merge on. With `github-sync` it is `data/knowledge/dialogic-map.txt`, there from setup (blank until the first merge) | every run |
 | `docs/DELTA-FORMAT.md` | always | only when it changes |
 
 Not in knowledge: `mentions.txt`, `changelog.txt`, `fields.txt`, `conversations.txt`, `owner.txt`, the graph JSON. The chat side reasons about ids and relations; strength and history are the merge side's business and show in the viewer.
@@ -52,5 +52,5 @@ Use one way or the other, not both: two copies of the map in knowledge, one sync
 ## Limits
 
 - Plain UTF-8 text, LF line endings: the chat side greps ids out of it, and `|`-separated lines are the ones the merge tool parses.
-- Project knowledge is loaded into the model's context. Keep the file comfortably under ~200 KB (~50k tokens), roughly 1,500 edges. When it approaches that, split `edges.txt` into its own knowledge file before trimming anything.
+- Project knowledge is loaded into the model's context, and the chat side has to read the map whole, as **one file**: do not split it by section, thread or anything else. There is no hard size limit in this repo. What claude.ai documents is that a project whose knowledge nears the context window switches to retrieval and stops loading files whole, which is what this file must stay clear of. Two things keep it small: the edges section carries `?` in place of each verify note (see `docs/DELTA-FORMAT.md`), and the generator and the validator print a warning once the file passes 300,000 bytes. At the warning, stop and ask the owner what to trim next; nothing is trimmed or split without their word.
 - Ids are the contract. Never rename an id in the knowledge file; renames go through a delta (`remove` + `add`) so the changelog keeps the lineage.

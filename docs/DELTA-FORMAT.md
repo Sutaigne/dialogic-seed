@@ -3,9 +3,23 @@
 The contract between the chat project (which writes deltas) and Claude Code (which merges them).
 Source of truth: `data/src/`. Everything else is generated.
 
-**New in v1.3:** `modify` and `reverse` take a thread ref (the Roman numeral) with the fields `title` and `summary`, so a thread can be renamed through a delta and the change is logged.
+**New in v1.3:**
+- `modify` and `reverse` take a thread ref (the Roman numeral) with the fields `title` and `summary`, so a thread can be renamed through a delta and the change is logged.
+- The edges section of `dialogic-map.txt` carries shortened verify notes: `?` means the link is unverified, and informational `~` notes are left out. The delta block itself is unchanged by this. See "The map file in the chat project" below.
 
-**In the chat project** the three map files arrive as one generated file, `dialogic-map.txt`, with `==== threads.txt ====`, `==== nodes.txt ====` and `==== edges.txt ====` sections holding each file verbatim. Claude Code regenerates it (`data/knowledge/dialogic-map.txt`) after every merge. Before the first merge there is no `dialogic-map.txt`: the map is blank, and the first delta builds it from nothing (see **The first delta** below).
+**About the version number.** v1.3 here has the same shared features as v1.3 in the main Dialogic repo, the private map this seed was made from: thread renames and the shortened edge notes. The seed's earlier v1.2 was the base format plus the owner section. The `## owner` section and the `o` origin code exist only in the seed. From v1.3 on, a format change that the two repos share carries the same version number in both.
+
+## The map file in the chat project
+
+The three map files arrive as one generated file, `dialogic-map.txt`, with `==== threads.txt ====`, `==== nodes.txt ====` and `==== edges.txt ====` sections. Claude Code regenerates it (`data/knowledge/dialogic-map.txt`) after every merge. It stays one file, small enough for the chat project to read whole. Before the first merge there is no `dialogic-map.txt`, or only a blank one: the map is empty, and the first delta builds it from nothing (see **The first delta** below).
+
+- **Threads and nodes sections:** each file exactly as it is in `data/src/`, node notes and node verifyNotes included.
+- **Edges section:** every edge of `data/src/edges.txt`, in the same order, under the same `##` headers, with its `etype`, `origin` and `label` as written. Only the last field, the verifyNote, is shortened:
+  - a note starting with `~` (informational) is left out;
+  - any other note is replaced by `?`, which means **this link is unverified** (`verify: true`);
+  - an edge with no note is unchanged.
+- **The full edge notes live in `data/src/edges.txt`**, which the merge tool, the graph and the viewer read. Nothing is lost; the chat copy only says that a link is unverified, not why. To learn why, open the link in the viewer or ask Claude Code.
+- **`?` belongs to the map file only. Never write `?` as a verifyNote in a delta.** To confirm a link, `modify` its `verifyNote` to `-` (or to a `~` note); to flag one, give the reason in words. The merge tool reads `before` from `data/src/edges.txt`, so the changelog always records the full earlier note.
 
 ## Files in `data/src/`
 

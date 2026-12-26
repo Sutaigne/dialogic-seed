@@ -87,6 +87,7 @@ Any storage service works if its connector can do four things: create a plain te
 - `verifyNote` starting with `~` is informational; any other non-empty verifyNote sets `verify: true`. Nodes have no origin field: for nodes the verifyNote alone carries the flag.
 - Edge origins: `o` owner, `c` Claude's unconfirmed inference, `s` shared (Claude offered, the owner took it up).
 - Themes come from `threads.txt`; `belongs-to` edges are generated, never written.
+- The chat copy, `data/knowledge/dialogic-map.txt`, stays **one file** the chat project can read whole: never split it. Its edges section holds every edge with the verifyNote shortened (`?` = unverified, `~` notes left out); the full notes are only in `data/src/edges.txt`. The validator fails if the copy is stale, edited or missing an edge, and warns past 300,000 bytes: at that warning, stop and ask the owner.
 - A thread's title or summary changes through a delta too (format v1.3): `III | title | Slow work | reason | trigger` under `## modify`. The tool logs it against `theme-iii` with `before` read from `threads.txt`. Never hand-edit `threads.txt`: the rename would skip the changelog and its lock.
 - Engagement counts live in `mentions.txt`; strength is `1 − e^(−score/2)` from `1 + ln(count)` per conversation with recency decay (details in `docs/DELTA-FORMAT.md`). Nothing sets it by hand.
 - `build.mjs` and `scripts/export.mjs` refuse a blank map: there is nothing to publish before the first merge.
@@ -94,6 +95,7 @@ Any storage service works if its connector can do four things: create a plain te
 - Tests run on `data/test/fixture-src`, a made-up map (owner "Lantern") built from `data/test/fixture-deltas/` by `data/test/build-fixture.mjs`. Rebuild it only when the merge rules change.
 - Screenshots for checking layout: `tools/shot.mjs` (headless Chrome via CDP); see `docs/REPORTS.md`. The walk-through opens by itself once per browser; `#guide=off` on the page address keeps it shut (`shot.mjs` adds it), and it stays shut when a script drives the browser.
 - Deltas are append-only history: `data/deltas/` keeps every merged block.
+- The delta format is shared with the main Dialogic repo (the private map this seed was made from). When a format change lands in one repo and is carried to the other, it takes the **same version number** in both (`docs/DELTA-FORMAT.md`, v1.3 onward). The `## owner` section and the `o` origin code are seed-only and carry no number of their own.
 
 ## Where things are
 
@@ -104,7 +106,7 @@ Any storage service works if its connector can do four things: create a plain te
 | `data/src/` | sources: `threads.txt nodes.txt edges.txt mentions.txt conversations.txt fields.txt changelog.txt changelog.lock owner.txt`; tools `generate.mjs merge-delta.mjs lib.mjs` |
 | `data/validate.mjs`, `data/test/` | validator; tests on the made-up fixture; `blank-src/` is the empty starting state |
 | `data/dialogic.graph.json` | generated graph (committed so the viewer can build without regenerating) |
-| `data/knowledge/dialogic-map.txt` | generator's knowledge output (committed); `scripts/export.mjs` copies it to `out/knowledge/` |
+| `data/knowledge/dialogic-map.txt` | generator's knowledge output (committed), the chat project's copy of the map: one file, threads and nodes exact, edge verify notes shortened to `?`; `scripts/export.mjs` copies it to `out/knowledge/` |
 | `src/`, `build.mjs`, `vendor/` | viewer source, builder, prebuilt bundle + fonts |
 | `docs/` | `WORKFLOW.md` (order of operations), `DELTA-FORMAT.md` (the contract), `SCHEMA.md`, `REPORTS.md`, `KNOWLEDGE-HANDOFF.md`, `ENVIRONMENT.md` (cloud environment for Claude Code) |
 | `OPEN-THREADS.md` | working tracker: awaiting the owner / in flight / banked |

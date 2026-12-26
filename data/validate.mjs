@@ -2,7 +2,7 @@
 // Usage: node data/validate.mjs [--root <dir>] [graph.json]
 //   With an explicit graph.json only the graph-level checks run (no source / lock / staleness checks).
 import fs from 'node:fs';
-import { WIKI_FIELDS, parseArgs, pathsFor, loadSources, buildGraph, graphText, checkLock, buildAlias, removedIds, refToId, ID_RE, LOG_TRIGGERS, ACTIONS } from './src/lib.mjs';
+import { WIKI_FIELDS, parseArgs, pathsFor, loadSources, buildGraph, graphText, checkLock, buildAlias, removedIds, refToId, ID_RE, LOG_TRIGGERS, ACTIONS, knowledgeText, KNOWLEDGE_WARN_BYTES } from './src/lib.mjs';
 
 const { root, positional } = parseArgs(process.argv.slice(2));
 const P = pathsFor(root);
@@ -121,6 +121,37 @@ if (!graphOnly) {
   // staleness: graph must equal what the generator would produce now
   if (!errors.length && file === P.graph) {
     if (fs.readFileSync(file, 'utf8') !== graphText(buildGraph(src))) err('graph JSON is stale: rerun node data/src/generate.mjs');
+  }
+
+  // knowledge file (the chat project's copy): one file, current, with every node and edge of data/src.
+  // Threads and nodes must be the source files exactly; edges must be the source file with only the verify notes shortened.
+  if (!errors.length && file === P.graph) {
+    if (!fs.existsSync(P.knowledge)) err('knowledge/dialogic-map.txt is missing: rerun node data/src/generate.mjs');
+    else {
+      const k = fs.readFileSync(P.knowledge, 'utf8');
+      if (k !== knowledgeText(P, g.meta.updated)) err('knowledge/dialogic-map.txt is stale or was edited by hand: rerun node data/src/generate.mjs');
+      // counted independently of the generator: nothing may go missing from the chat copy
+      const sect = name => { const m = `==== ${name} ====\n`, i = k.indexOf(m); if (i < 0) return null; const j = k.indexOf('\n==== ', i + m.length); return k.slice(i + m.length, j < 0 ? k.length : j + 1); };
+      const dataLines = t => t.split('\n').filter(l => l.trim() && !l.startsWith('#'));
+      const kt = sect('threads.txt'), kn = sect('nodes.txt'), ke = sect('edges.txt');
+      if (kt == null || kn == null || ke == null) err('knowledge/dialogic-map.txt: a section is missing (threads, nodes, edges)');
+      else {
+        const same = (a, b) => a.replace(/\s*$/, '\n') === fs.readFileSync(b, 'utf8').replace(/\r\n/g, '\n').replace(/\s*$/, '\n');
+        if (!same(kt, P.threads)) err('knowledge/dialogic-map.txt: threads section differs from src/threads.txt');
+        if (!same(kn, P.nodes)) err('knowledge/dialogic-map.txt: nodes section differs from src/nodes.txt');
+        const kEdges = dataLines(ke);
+        if (dataLines(kn).length !== src.nodes.length) err(`knowledge/dialogic-map.txt: ${dataLines(kn).length} nodes, src has ${src.nodes.length}`);
+        if (kEdges.length !== src.edges.length) err(`knowledge/dialogic-map.txt: ${kEdges.length} edges, src has ${src.edges.length}`);
+        const noteOf = l => { const f = l.split('|').map(s => s.trim()); return f.length >= 5 && f[4] !== '-' ? f[4] : ''; };
+        const marked = kEdges.filter(l => noteOf(l) === '?').length, other = kEdges.filter(l => noteOf(l) && noteOf(l) !== '?').length;
+        const unverified = src.edges.filter(e => e.verifyNote && !e.verifyNote.startsWith('~')).length;
+        if (marked !== unverified) err(`knowledge/dialogic-map.txt: ${marked} edges marked "?", src has ${unverified} unverified edges`);
+        if (other) err(`knowledge/dialogic-map.txt: ${other} edge(s) still carry a full verify note`);
+        src.edges.forEach((e, i) => { const l = kEdges[i] || ''; if (!l.startsWith(`${e.source} > ${e.target} |`) && l !== `${e.source} > ${e.target}`) err(`knowledge/dialogic-map.txt: edge ${i + 1} is "${l.slice(0, 60)}", src has ${e.source} > ${e.target}`); });
+      }
+      const kb = Buffer.byteLength(k);
+      if (kb > KNOWLEDGE_WARN_BYTES) warn(`knowledge/dialogic-map.txt is ${kb} bytes, past ${KNOWLEDGE_WARN_BYTES} (300 KB)`);
+    }
   }
 }
 

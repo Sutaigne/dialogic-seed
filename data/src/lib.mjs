@@ -58,6 +58,7 @@ export function pathsFor(root) {
     changelog: path.join(src, 'changelog.txt'),
     lock: path.join(src, 'changelog.lock'),
     graph: path.join(root, 'dialogic.graph.json'),
+    knowledge: path.join(root, 'knowledge', 'dialogic-map.txt'),
     deltas: path.join(root, 'deltas'),
   };
 }
@@ -237,6 +238,40 @@ export const edgeLine = e => {
 export const mentionLine = m => [m.date, m.conv, m.ref, m.count].join(' | ');
 export const conversationLine = c => [c.date, c.id, c.title].join(' | ');
 export const changeLine = c => [c.date, c.action, c.target, dash(c.before), dash(c.after), dash(c.reason), c.trigger, dash(c.source)].join(' | ');
+
+// ---------- knowledge file: the chat project's copy of the map ----------
+// One file, read whole by the chat side. Threads and nodes go in exactly as they are in data/src.
+// Edges go in with every edge, its order, the ## headers and the etype, origin and label fields untouched;
+// only the verifyNote field is shortened, because the chat side needs to know THAT a link is unverified, not why:
+//   note starting with "~" (informational)  ->  left out
+//   any other note (sets verify: true)       ->  "?"
+//   no note                                  ->  line unchanged
+// The full notes stay in data/src/edges.txt, which the merge tool, the graph and the viewer read.
+export const KNOWLEDGE_WARN_BYTES = 300000;
+const EDGE_COMMENT = '# source > target | etype | origin | label | ?   (## header = basis; lines starting with # are comments; "?" in the last field = unverified link, see the top of this file)';
+export function slimEdgesText(text) {
+  return text.split('\n').map(l => {
+    if (l.startsWith('# source > target')) return EDGE_COMMENT;
+    if (!l.trim() || l.startsWith('#')) return l;
+    let idx = -1;
+    for (let k = 0; k < 4; k++) { idx = l.indexOf('|', idx + 1); if (idx < 0) return l; }
+    const note = l.slice(idx + 1).trim();
+    if (!note || note === '-') return l;
+    return l.slice(0, idx).trimEnd() + (note.startsWith('~') ? '' : ' | ?');
+  }).join('\n');
+}
+export function knowledgeText(P, updated) {
+  const body = name => readText(P[name]).replace(/\s*$/, '\n');
+  return [
+    `# DIALOGIC MAP: project knowledge. Generated from data/src (latest conversation ${updated}).`,
+    '# Do not edit. Claude Code regenerates this file after every merge; replace it in the project each time.',
+    '# Three sections follow. Threads and nodes are the exact contents of their source files.',
+    '# Edges are every edge of the source file, in the same order, with the verify notes shortened: "?" in the last field means',
+    '# the link is unverified (the reason is kept in data/src/edges.txt, not here); informational "~" notes are left out.',
+    '# Line formats: first comment of each section, and DELTA-FORMAT.md.',
+    '', '==== threads.txt ====\n' + body('threads'), '==== nodes.txt ====\n' + body('nodes'), '==== edges.txt ====\n' + slimEdgesText(body('edges')),
+  ].join('\n');
+}
 
 // ---------- changelog lock ----------
 // Lock content: "lines=<N> sha256=<hex>" over the first N lines (bytes) of changelog.txt.

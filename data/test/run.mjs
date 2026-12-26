@@ -311,11 +311,11 @@ test('a thread ref outside modify and reverse is refused and points at the theme
 test('a thread added and renamed in the same delta lands with the new title', () => {
   const root = fresh();
   // the node is there because a thread with no members fails the validator's orphan check
-  const d = '@delta 2026-11-24 | add-then-rename | Add then rename\n\n## add-threads\nIV | Work | Jobs and trades. | Owner opened a work thread | new-connection\n\n## add-nodes\nfirst-job | First job | co | IV | Where the work thread starts. | - | Owner named it | new-connection\n\n## modify\nIV | title | Career | Owner preferred the plainer word | new-connection\n\n## touched\n';
+  const d = '@delta 2026-11-24 | add-then-rename | Add then rename\n\n## add-threads\nIV | Work | Jobs and trades. | Owner opened a work thread | new-connection\n\n## add-nodes\nfirst-job | First job | co | IV | Where the work thread starts. | - | Owner named it | new-connection\n\n## modify\nIV | title | Livelihood | Owner preferred the older word | new-connection\n\n## touched\n';
   const r = merge(root, writeDelta(root, d));
   ok(r.code === 0, 'exit ' + r.code + '\n' + r.out);
-  ok(threadsText(root).includes('\nIV | Career | Jobs and trades.\n'), 'threads.txt:\n' + threadsText(root));
-  ok(graphOf(root).nodes.find(x => x.id === 'theme-iv').label === '§ IV Career', 'theme label not the renamed title');
+  ok(threadsText(root).includes('\nIV | Livelihood | Jobs and trades.\n'), 'threads.txt:\n' + threadsText(root));
+  ok(graphOf(root).nodes.find(x => x.id === 'theme-iv').label === '§ IV Livelihood', 'theme label not the renamed title');
 });
 
 test('blank map: first delta without "## owner" is refused, nothing written', () => {
@@ -350,6 +350,84 @@ test('owner is set once, must be a pr node, and cannot be removed', () => {
   const drop = '@delta 2026-11-25 | drop-root | Drop root\n\n## remove\nlantern | gone | change-of-mind\n\n## touched\n';
   const r3 = merge(root, writeDelta(root, drop));
   ok(r3.code !== 0 && /cannot remove the owner/.test(r3.out), 'root removal accepted:\n' + r3.out);
+});
+
+// ---- knowledge file: the chat project's copy (threads and nodes exact, edge notes shortened) ----
+const knowledgeOf = root => fs.readFileSync(path.join(root, 'knowledge', 'dialogic-map.txt'), 'utf8');
+const section = (k, name) => { const m = `==== ${name} ====\n`, i = k.indexOf(m), j = k.indexOf('\n==== ', i + m.length); return k.slice(i + m.length, j < 0 ? k.length : j + 1); };
+const dataLines = t => t.split('\n').filter(l => l.trim() && !l.startsWith('#'));
+const srcText = (root, f) => fs.readFileSync(path.join(root, 'src', f), 'utf8').replace(/\s*$/, '\n');
+// the made-up map has no informational ("~") edge note, so the tests that need one add it through a delta
+const NOTES = '@delta 2026-11-24 | edge-notes | Edge notes\n\n## add-edges\npolaris > marine-chronometer | p | s | two ways to find position | ~Owner drew the pair; Claude supplied the wording | Owner compared them | new-connection\ntartine-bread > open-crumb | a | c | shows how to get | Claude\'s link; owner did not confirm | Claude proposal, unconfirmed | argument\n\n## touched\n';
+
+test('knowledge file: one file, threads and nodes exact, every edge kept in order', () => {
+  const root = fresh();
+  const k = knowledgeOf(root);
+  ok(fs.readdirSync(path.join(root, 'knowledge')).length === 1, 'more than one knowledge file: ' + fs.readdirSync(path.join(root, 'knowledge')).join(', '));
+  ok(section(k, 'threads.txt').replace(/\s*$/, '\n') === srcText(root, 'threads.txt'), 'threads section differs from src/threads.txt');
+  ok(section(k, 'nodes.txt').replace(/\s*$/, '\n') === srcText(root, 'nodes.txt'), 'nodes section differs from src/nodes.txt');
+  const want = dataLines(srcText(root, 'edges.txt')), got = dataLines(section(k, 'edges.txt'));
+  ok(got.length === want.length, `edges: ${got.length} in the knowledge file, ${want.length} in src`);
+  const first4 = l => l.split('|').slice(0, 4).map(x => x.trim()).join('|');
+  want.forEach((l, i) => ok(first4(got[i]) === first4(l), `edge ${i + 1} changed beyond its note:\n${l}\n${got[i]}`));
+  const hdr = t => t.split('\n').filter(l => l.startsWith('## '));
+  ok(hdr(section(k, 'edges.txt')).join() === hdr(srcText(root, 'edges.txt')).join(), '## headers differ');
+});
+
+test('knowledge file: "~" notes left out, other notes become "?", the rest untouched', () => {
+  const root = fresh();
+  const r = merge(root, writeDelta(root, NOTES));
+  ok(r.code === 0, 'exit ' + r.code + '\n' + r.out);
+  const want = dataLines(srcText(root, 'edges.txt')), got = dataLines(section(knowledgeOf(root), 'edges.txt'));
+  ok(got.length === want.length, `edges: ${got.length} in the knowledge file, ${want.length} in src`);
+  const note = l => { const f = l.split('|').map(x => x.trim()); return f.length >= 5 && f[4] !== '-' ? f[4] : ''; };
+  let tilde = 0, other = 0, none = 0;
+  want.forEach((l, i) => {
+    const n = note(l), g = got[i];
+    if (!n) { none++; ok(g === l, `edge without a note was changed:\n${l}\n${g}`); }
+    else if (n.startsWith('~')) { tilde++; ok(note(g) === '' && !g.includes('~'), `"~" note not left out:\n${g}`); }
+    else { other++; ok(note(g) === '?', `note not shortened to "?":\n${g}`); }
+  });
+  ok(tilde > 0 && other > 0 && none > 0, `map lacks a case: ~ ${tilde}, other ${other}, none ${none}`);
+  ok(got.filter(l => note(l) === '?').length === other, 'count of "?" edges is not the count of unverified edges');
+  ok(graphOf(root).edges.filter(e => e.verify).length === other, 'unverified edges in the graph and "?" edges disagree');
+  ok(srcText(root, 'edges.txt').includes('~Owner drew the pair'), 'src/edges.txt lost the full note');
+  ok(Buffer.byteLength(section(knowledgeOf(root), 'edges.txt')) < Buffer.byteLength(srcText(root, 'edges.txt')), 'edges section is not smaller than src/edges.txt');
+});
+
+test('knowledge file: a hand edit or a stale copy fails the validator; regenerating fixes it', () => {
+  const root = fresh();
+  const f = path.join(root, 'knowledge', 'dialogic-map.txt');
+  const good = fs.readFileSync(f, 'utf8');
+  ok(validate(root).code === 0, 'baseline does not validate');
+  ok(good.includes(' | ?\n'), 'the made-up map has no unverified edge to test with');
+  fs.writeFileSync(f, good.replace(' | ?\n', '\n'));
+  let v = validate(root);
+  ok(v.code !== 0 && /dialogic-map\.txt is stale or was edited/.test(v.out), 'edited knowledge file passed:\n' + v.out);
+  const lines = good.split('\n'); const e0 = lines.findIndex(l => l.startsWith('==== edges.txt'));
+  lines.splice(lines.findIndex((l, i) => i > e0 && l.includes(' > ') && !l.startsWith('#')), 1);
+  fs.writeFileSync(f, lines.join('\n'));
+  v = validate(root);
+  ok(v.code !== 0 && /edges, src has/.test(v.out), 'a dropped edge was not caught:\n' + v.out);
+  fs.rmSync(f);
+  v = validate(root);
+  ok(v.code !== 0 && /dialogic-map\.txt is missing/.test(v.out), 'missing knowledge file passed:\n' + v.out);
+  ok(run(GEN, ['--root', root]).code === 0 && fs.readFileSync(f, 'utf8') === good, 'regenerating did not restore the same file');
+  ok(validate(root).code === 0, 'validator still failing after regenerate');
+});
+
+test('knowledge file: merging a delta keeps it current; a blank map has an empty, valid one', () => {
+  const root = fresh();
+  const r = merge(root, EXAMPLE);
+  ok(r.code === 0, 'exit ' + r.code + '\n' + r.out);
+  const k = knowledgeOf(root);
+  ok(dataLines(section(k, 'edges.txt')).length === dataLines(srcText(root, 'edges.txt')).length, 'edge counts differ after a merge');
+  ok(section(k, 'nodes.txt').replace(/\s*$/, '\n') === srcText(root, 'nodes.txt'), 'nodes section stale after a merge');
+  ok(validate(root).code === 0, 'validator failed after merge');
+  const blank = freshBlank();
+  const kb = knowledgeOf(blank);
+  ok(dataLines(section(kb, 'nodes.txt')).length === 0 && dataLines(section(kb, 'edges.txt')).length === 0, 'blank map knowledge file is not empty');
+  ok(validate(blank).code === 0, 'blank map does not validate with its knowledge file');
 });
 
 test('real data files were not touched by the tests', () => {
