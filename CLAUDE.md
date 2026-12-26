@@ -50,6 +50,9 @@ node scripts/publish-page.mjs   # only for B:  dist/dialogic-map.html  ->  dist/
 #       (first run): read `guide` with topic "pages" once. Then publish_files with NO slug, title "Dialogic", icon "map" and
 #       the same files entry: the result gives the slug, the version and the URL. Then set the capabilities, in this order
 #       (publish, then declare): read_declaration for the version, then declare_capabilities with the capabilities above.
+#       publish_files will warn that the page uses `sample` without declaring it. That is expected on a first publish:
+#       the owner's own build put it there, and the declare step that follows is what answers the warning.
+#       The server also sets the page's <title> to the title you pass; nothing else in the file changes.
 #
 #    Either way (first run): write the artifact's URL into SETTINGS.md. A new artifact is private to the owner; they share
 #    it themselves from its page on claude.ai. This is the only time a new artifact is ever created.
