@@ -21,4 +21,4 @@ fi
 node --version
 ```
 
-The Artifact tool and the storage connector are account connections, not environment settings: if you use an inbox, turn on that storage service (Google Drive, Dropbox, OneDrive, Box or similar) in claude.ai.
+The publishing tools (the `Artifact` tool, or the `claude-artifacts` tools in sessions that have those instead) and the storage connector are account connections, not environment settings: if you use an inbox, turn on that storage service (Google Drive, Dropbox, OneDrive, Box or similar) in claude.ai.

@@ -46,6 +46,8 @@ const safeJson = s => ascii(s.split('<').join(BS + 'u003c'));
 
 const out = [
   '<title>Dialogic</title>',
+  // What the page is, for search inside claude.ai. Plain and generic: every viewer can read it.
+  '<meta name="claude:search" content="Dialogic is an interactive 3D mind map: a force-directed graph of works, people, concepts and threads of thought that you can spin, zoom and tap to read each note and its connections. Filters, thread globes, a timeline replay and an analysis sheet sit around the graph on a light, bone-coloured page with serif type. Also known as a knowledge graph, concept map or network visualization.">',
   '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
   '<style>\n' + fontCss + '\n' + rd('src/viewer.css') + '\n' + rd('src/guide.css') + '\n</style>',
   rd('src/viewer.html'),
